@@ -1,0 +1,4 @@
+out/
+__pycache__/
+*.pyc
+arena3d/node_modules/

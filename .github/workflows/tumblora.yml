@@ -1,0 +1,89 @@
+name: Tumblora (3 Shorts a day)
+
+# Moved from the private smartbuy-intel repo on 29 Dec 2026 (public repo = free Actions minutes).
+# Three Shorts a day on the Tumblora channel (11 AM, 4 PM, 8 PM IST), rotating the arena games (race, battle, plinko,
+# rings, colour war). Each run renders a new level at 60 fps (Skia + pymunk physics), makes a best-moment thumbnail and
+# uploads ~2 h early as "scheduled", so YouTube publishes it exactly on time. No AI quota used.
+on:
+  schedule:
+    - cron: "15 3 * * *"    # -> public 11:00 AM IST
+    - cron: "15 9 * * *"    # -> public 5:00 PM IST
+    - cron: "15 12 * * *"   # -> public 8:00 PM IST
+    - cron: "50 4 * * *"    # backups: a dropped timer still fills its slot (a booked slot is skipped)
+    - cron: "50 10 * * *"
+    - cron: "50 13 * * *"
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "1 = make it but don't upload"
+        required: false
+        default: "1"
+      game:
+        description: "race / battle / plinko / rings / colorwar (empty = next)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tumblora
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libgl1 libegl1 libfontconfig1 > /dev/null
+          pip install -q numpy pillow skia-python==144.1 pymunk==7.3.1 google-api-python-client==2.201.0 google-auth==2.62.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install 3D engine
+        run: cd arena3d && npm ci --silent
+      - name: Make (and upload)
+        env:
+          TUMBLORA_CLIENT_ID: ${{ secrets.TUMBLORA_CLIENT_ID }}
+          TUMBLORA_CLIENT_SECRET: ${{ secrets.TUMBLORA_CLIENT_SECRET }}
+          TUMBLORA_REFRESH_TOKEN: ${{ secrets.TUMBLORA_REFRESH_TOKEN }}
+          META_TUMBLORA_PAGE_ID: ${{ secrets.META_TUMBLORA_PAGE_ID }}
+          META_TUMBLORA_PAGE_TOKEN: ${{ secrets.META_TUMBLORA_PAGE_TOKEN }}
+          META_TUMBLORA_IG_ID: ${{ secrets.META_TUMBLORA_IG_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          ARENA_PRESET: faster
+        run: python -m arena.channel ${{ inputs.dry == '1' && '--dry' || '' }} ${{ inputs.game && format('--game {0}', inputs.game) || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tumblora-short
+          path: |
+            out/tumblora/video.mp4
+            out/tumblora/thumb.jpg
+            out/tumblora/seo.json
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Stats + auto-tune (every 2nd day, first run of the day)
+        if: always() && inputs.dry != '1'
+        env:
+          TUMBLORA_CLIENT_ID: ${{ secrets.TUMBLORA_CLIENT_ID }}
+          TUMBLORA_CLIENT_SECRET: ${{ secrets.TUMBLORA_CLIENT_SECRET }}
+          TUMBLORA_REFRESH_TOKEN: ${{ secrets.TUMBLORA_REFRESH_TOKEN }}
+        run: |
+          last=$(python -c "import json;print(json.load(open('data/yt_stats/tumblora.json')).get('at','')[:10])" 2>/dev/null || echo "")
+          if [ "$last" != "$(date -u +%F)" ] && [ "$last" != "$(date -u -d yesterday +%F)" ]; then python tune.py; fi
+      - name: Save progress
+        if: always()
+        run: |
+          git config user.name "tumblora-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data 2>/dev/null || true
+          if ! git diff --cached --quiet; then git commit -m "Tumblora: update history"; git pull --rebase origin main; git push origin HEAD:main; fi

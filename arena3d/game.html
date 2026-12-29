@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>arena3d</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js",
+"three/addons/":"/node_modules/three/examples/jsm/","cannon-es":"/node_modules/cannon-es/dist/cannon-es.js"}}</script>
+</head><body>
+<script type="module">
+const q = new URLSearchParams(location.search);
+window.SIM = q.get("sim") === "1";
+const [gname, gmode] = (q.get("game") || "").split(":");
+const mod = await import(`/games/${gname}.js`);
+await mod.setup({ seed: Number(q.get("seed") || 1), W: 1080, H: 1920, mode: gmode });
+window.renderFrame = (i) => mod.frame(i);
+window.gameInfo = () => mod.info();
+window.ready = true;
+</script>
+</body></html>
