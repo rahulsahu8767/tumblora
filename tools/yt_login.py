@@ -29,10 +29,10 @@ font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}p{color:#c9bb
 
 
 def page(body: str) -> bytes:
-    return f"<!doctype html><meta charset=utf-8><title>DevDhaaba YouTube login</title><style>{CSS}</style><div class=c>{body}</div>".encode()
+    return f"<!doctype html><meta charset=utf-8><title>Tumblora login</title><style>{CSS}</style><div class=c>{body}</div>".encode()
 
 
-FORM = """<h2>DevDhaaba: YouTube login (ek baar)</h2>
+FORM = """<h2>Tumblora: YouTube login (ek baar)</h2>
 <p>Google Cloud Console se banaya <b>Desktop app</b> OAuth client ka ID aur Secret yahan daalo.
 Ye sirf is laptop par chal raha hai.</p>
 <form method=post action=/start autocomplete=off>
