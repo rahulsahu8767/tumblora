@@ -1,5 +1,5 @@
 {
- "count": 105,
+ "count": 106,
  "videos": [
   {
    "game": "race",
@@ -955,6 +955,15 @@
    "slot": 1798630200,
    "fb": null,
    "ig": null
+  },
+  {
+   "game": "tower",
+   "level": 21,
+   "url": "https://youtube.com/shorts/uMPj-c1Mydk",
+   "title": "Tower Topple: Pick Who Survives! 💥",
+   "slot": 1798641000,
+   "fb": null,
+   "ig": null
   }
  ],
  "cycle": {
@@ -967,7 +976,6 @@
    "3d_dinorace"
   ],
   "left2": [
-   "tower",
    "race",
    "funnel"
   ],
