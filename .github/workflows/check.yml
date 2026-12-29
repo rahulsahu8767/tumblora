@@ -1,5 +1,5 @@
 name: token-check
-# One-off, read-only: proves the 3 secrets work and point at the Tumblora channel. Uploads nothing.
+# One-off, read-only: proves the 3 secrets work and point at the Tumblora channel. Uploads nothing. (rerun)
 on:
   push:
     paths: [".github/workflows/check.yml"]
