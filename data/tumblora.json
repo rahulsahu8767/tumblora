@@ -1,5 +1,5 @@
 {
- "count": 106,
+ "count": 107,
  "videos": [
   {
    "game": "race",
@@ -964,11 +964,19 @@
    "slot": 1798641000,
    "fb": null,
    "ig": null
+  },
+  {
+   "game": "3d_penalty",
+   "level": 11,
+   "url": "https://youtube.com/shorts/a3iMr0ZkjCs",
+   "title": "T-Rex In Goal! Penalty Shootout ⚽",
+   "slot": 1798695000,
+   "fb": null,
+   "ig": null
   }
  ],
  "cycle": {
   "left3": [
-   "3d_penalty",
    "3d_dodgeball",
    "3d_heroes",
    "3d_tugwar",
