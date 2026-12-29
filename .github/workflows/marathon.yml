@@ -5,6 +5,8 @@ name: Tumblora Marathon (1 hour video a day)
 on:
   schedule:
     - cron: "30 4 * * *"     # 10:00 AM IST build -> public 7:00 PM IST
+  push:   # a push that touches .github/kick-marathon makes a DRY test marathon (no upload)
+    paths: [".github/kick-marathon"]
   workflow_dispatch:
     inputs:
       dry:
@@ -102,7 +104,7 @@ jobs:
           TUMBLORA_CLIENT_SECRET: ${{ secrets.TUMBLORA_CLIENT_SECRET }}
           TUMBLORA_REFRESH_TOKEN: ${{ secrets.TUMBLORA_REFRESH_TOKEN }}
           PLAN: ${{ needs.plan.outputs.plan }}
-        run: python -m arena.marathon assemble --plan "$PLAN" ${{ inputs.dry == '1' && '--dry' || '' }}
+        run: python -m arena.marathon assemble --plan "$PLAN" ${{ (inputs.dry == '1' || github.event_name == 'push') && '--dry' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

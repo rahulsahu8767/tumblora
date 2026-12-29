@@ -12,6 +12,8 @@ on:
     - cron: "50 4 * * *"    # backups: a dropped timer still fills its slot (a booked slot is skipped)
     - cron: "50 10 * * *"
     - cron: "50 13 * * *"
+  push:   # a push that touches .github/kick-tumblora makes one real Short (wakes up the schedule)
+    paths: [".github/kick-tumblora"]
   workflow_dispatch:
     inputs:
       dry:
