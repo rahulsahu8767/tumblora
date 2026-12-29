@@ -1,0 +1,121 @@
+name: Tumblora Marathon (1 hour video a day)
+
+# One ~1 hour 16:9 video a day of ONE game (108 fresh rounds, never repeated), rendered by 12 parallel jobs,
+# joined with chapters + thumbnail + SEO and uploaded scheduled for 7:00 PM IST. Code: arena/marathon.py.
+on:
+  schedule:
+    - cron: "30 4 * * *"     # 10:00 AM IST build -> public 7:00 PM IST
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "1 = make it but don't upload"
+        required: false
+        default: "1"
+      game:
+        description: "race / colorwar / hexagon / tower / battle / spintop / plinko / 3d_chairs ... (empty = auto)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: marathon
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      plan: ${{ steps.p.outputs.plan }}
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: p
+        run: |
+          pip install -q numpy pillow skia-python==144.1 pymunk==7.3.1
+          python -m arena.marathon plan ${{ inputs.game && format('--game {0}', inputs.game) || '' }}
+
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libgl1 libegl1 libfontconfig1 > /dev/null
+          pip install -q numpy pillow skia-python==144.1 pymunk==7.3.1 google-api-python-client==2.201.0 google-auth==2.62.0
+      - uses: actions/setup-node@v4
+        if: startsWith(fromJson(needs.plan.outputs.plan).game, '3d_')
+        with:
+          node-version: "22"
+      - name: Install 3D engine
+        if: startsWith(fromJson(needs.plan.outputs.plan).game, '3d_')
+        run: cd arena3d && npm ci --silent
+      - name: Render part ${{ matrix.part }}
+        env:
+          ARENA_PRESET: faster
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: python -m arena.marathon render --part ${{ matrix.part }} --plan "$PLAN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: out/marathon/
+          retention-days: 2
+          if-no-files-found: ignore
+
+  assemble:
+    needs: [plan, render]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q numpy pillow skia-python==144.1 pymunk==7.3.1 google-api-python-client==2.201.0 google-auth==2.62.0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: out/marathon/
+          merge-multiple: true
+      - name: Join + upload
+        env:
+          TUMBLORA_CLIENT_ID: ${{ secrets.TUMBLORA_CLIENT_ID }}
+          TUMBLORA_CLIENT_SECRET: ${{ secrets.TUMBLORA_CLIENT_SECRET }}
+          TUMBLORA_REFRESH_TOKEN: ${{ secrets.TUMBLORA_REFRESH_TOKEN }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: python -m arena.marathon assemble --plan "$PLAN" ${{ inputs.dry == '1' && '--dry' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: marathon-preview
+          path: |
+            out/marathon_final/thumb.jpg
+            out/marathon_final/seo.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Save history
+        if: always()
+        run: |
+          git config user.name "tumblora-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/marathon.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then git commit -m "Marathon: update history"; git pull --rebase origin main; git push origin HEAD:main; fi
